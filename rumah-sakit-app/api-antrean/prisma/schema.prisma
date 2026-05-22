@@ -1,0 +1,197 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  phone     String   @unique
+  email     String?  @unique
+  password  String
+  role      String   // "PATIENT", "DOCTOR", "ADMIN"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  patient   Patient?
+  doctor    Doctor?
+}
+
+model Patient {
+  id           String   @id @default(uuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName     String
+  dateOfBirth  DateTime?
+  gender       String?
+  allergies    String?
+  address      String?
+  
+  consultations Consultation[]
+  labResults    LabResult[]
+}
+
+model Doctor {
+  id           String   @id @default(uuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName     String
+  specialty    String
+  sip          String?  // Surat Izin Praktik
+  str          String?  // Surat Tanda Registrasi
+  consultationFee Float @default(0)
+  isAvailable  Boolean  @default(true)
+  
+  consultations Consultation[]
+}
+
+model Consultation {
+  id          String   @id @default(uuid())
+  patientId   String
+  patient     Patient  @relation(fields: [patientId], references: [id])
+  doctorId    String
+  doctor      Doctor   @relation(fields: [doctorId], references: [id])
+  
+  status      String   @default("WAITING") // WAITING, IN_PROGRESS, COMPLETED, CANCELLED
+  symptom     String?
+  diagnosis   String?
+  type        String   @default("CHAT") // CHAT, VOICE, VIDEO, OFFLINE
+  
+  payment       Payment?
+  prescription  Prescription?
+  chatMessages  ChatMessage[]
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Payment {
+  id              String       @id @default(uuid())
+  consultationId  String       @unique
+  consultation    Consultation @relation(fields: [consultationId], references: [id])
+  
+  amount          Float
+  status          String       @default("UNPAID") // UNPAID, PAID, FAILED, REFUNDED
+  method          String?      // E-WALLET, TRANSFER
+  proofUrl        String?
+  
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+}
+
+model Pharmacy {
+  id              String       @id @default(uuid())
+  name            String
+  address         String
+  phone           String
+  isActive        Boolean      @default(true)
+  prescriptions   Prescription[]
+}
+
+model Prescription {
+  id              String       @id @default(uuid())
+  consultationId  String       @unique
+  consultation    Consultation @relation(fields: [consultationId], references: [id])
+  
+  pharmacyId      String?
+  pharmacy        Pharmacy?    @relation(fields: [pharmacyId], references: [id])
+  
+  status          String       @default("PENDING") // PENDING, PROCESSING, READY, REDEEMED
+  items           PrescriptionItem[]
+  delivery        Delivery?
+  
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+}
+
+model PrescriptionItem {
+  id              String       @id @default(uuid())
+  prescriptionId  String
+  prescription    Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  medicineName    String
+  dosage          String
+  quantity        Int
+  instructions    String
+}
+
+model Delivery {
+  id              String       @id @default(uuid())
+  prescriptionId  String       @unique
+  prescription    Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  
+  courierName     String?
+  status          String       @default("FINDING_DRIVER") // FINDING_DRIVER, PICKED_UP, DELIVERED
+  trackingUrl     String?
+  
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+}
+
+model ChatMessage {
+  id              String       @id @default(uuid())
+  consultationId  String
+  consultation    Consultation @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+  
+  senderId        String       // User ID
+  text            String
+  
+  createdAt       DateTime     @default(now())
+}
+
+model LabResult {
+  id          String   @id @default(uuid())
+  patientId   String
+  patient     Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  title       String
+  date        DateTime
+  hospital    String
+  status      String   // "Normal", "Perlu Perhatian"
+  createdAt   DateTime @default(now())
+}
+
+model Service {
+  id          String   @id @default(uuid())
+  title       String
+  icon        String
+  description String
+  price       Float    @default(0)
+  type        String   @default("GENERAL") // GENERAL, MCU
+}
+
+model Specialty {
+  id          String   @id @default(uuid())
+  name        String
+  icon        String
+}
+
+model Article {
+  id          String   @id @default(uuid())
+  title       String
+  content     String
+  imageUrl    String?
+  category    String   @default("Kesehatan")
+  createdAt   DateTime @default(now())
+}
+
+model Product {
+  id          String   @id @default(uuid())
+  name        String
+  description String
+  price       Float
+  stock       Int      @default(100)
+  category    String   @default("Obat Bebas")
+  imageUrl    String?
+}
+
+model PharmacyOrder {
+  id        String   @id @default(uuid())
+  userId    String
+  items     String   // Simpan JSON string dari list obat
+  total     Float
+  status    String   @default("PENDING") // PENDING, ON_DELIVERY, DELIVERED
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
